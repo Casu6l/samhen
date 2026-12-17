@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en" dir="ltr" manifest="cache.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sam 14.04 Host</title>
+<style>
+  *{-webkit-box-sizing:border-box;box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0a0e14;color:#eef3f7;
+    font:18px/1.55 Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  #state,#out{display:none!important}
+  main{height:100%;display:-webkit-box;display:-webkit-flex;display:flex;
+    -webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;
+    -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
+    -webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:20px}
+  h1{margin:0;font-size:34px;letter-spacing:1px;font-weight:bold}
+  #gobtn{margin-top:30px;width:70vw;max-width:420px;padding:28px 12px;
+    border:1px solid #3f7d69;border-radius:14px;background:#101a20;
+    color:#7ee0ff;font-size:42px;font-weight:bold;letter-spacing:3px}
+  #gobtn:focus{outline:3px solid #65e6b3}
+  #gobtn[disabled]{color:#9aa6b2;border-color:#39454f}
+  #gobtn.done{color:#62e28e;border-color:#2f8151}
+  #gobtn.bad{color:#ff756d;border-color:#7a3834}
+  #rail{width:70vw;max-width:420px;height:5px;margin-top:22px;background:#1b242c;
+    border-radius:3px;overflow:hidden}
+  #fill{height:100%;width:0;background:#65e6b3;-webkit-transition:width .3s;transition:width .3s}
+  #fill.done{background:#62e28e} #fill.bad{background:#ff756d}
+  #gostat{margin-top:14px;min-height:22px;color:#6d7b88;
+    font:13px/1.5 Consolas,monospace;direction:ltr;text-align:center}
+  #gostat.ok{color:#62e28e} #gostat.bad{color:#ff756d}
+  #diag{display:none;width:70vw;max-width:420px;max-height:32vh;overflow:auto;
+    margin-top:14px;padding:10px 12px;border:1px solid #39454f;border-radius:8px;
+    background:#0e151c;color:#c7d2dc;font:11px/1.45 Consolas,monospace;
+    text-align:left;white-space:pre-wrap;word-break:break-all;
+    -webkit-user-select:text;user-select:text;direction:ltr}
+  #buildmsg{margin-top:12px;min-height:16px;color:#55636f;
+    font:11px/1.5 Consolas,monospace;text-align:center;direction:ltr}
+  #updbtn{display:block;margin:8px auto 0;padding:8px 16px;border:1px solid #39454f;
+    border-radius:8px;background:#101a20;color:#8fa3b3;
+    font:12px/1.2 Consolas,monospace;letter-spacing:1px}
+  #updbtn:focus{outline:2px solid #65e6b3}
+  #paysel{margin:0 0 14px}
+  #payloadsel{padding:7px 12px;border:1px solid #39454f;border-radius:8px;
+    background:#101a20;color:#8fa3b3;font:12px/1.2 Consolas,monospace;
+    letter-spacing:1px;direction:ltr}
+  #payloadsel:focus{outline:2px solid #65e6b3}
+  #payloadsel[disabled]{color:#55636f;border-color:#27323b}
+</style>
+</head>
+<body>
+<script src="./host.js?v=fw1404-b6c281aea29a"></script>
+<div id="state"></div><div id="out"></div>
+<main>
+  <h1>Sam 14.04 Host</h1>
+  <div id="paysel"><select id="payloadsel" title="payload loaded at step 4">
+    <option value="goldhen">PAYLOAD: GoldHEN v2.4b19</option>
+    <option value="hen">PAYLOAD: HEN 2.2.0</option>
+    <option value="nexhen">PAYLOAD: nexHEN</option>
+  </select></div>
+  <button id="gobtn" disabled>WAIT</button>
+  <div id="rail"><div id="fill"></div></div>
+  <div id="gostat"></div>
+  <pre id="diag"></pre>
+  <div id="buildmsg"></div>
+  <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
+</main>
+
+<script>
+/* ES5 ONLY on purpose: this runs before anything else on the console.
+   --------------------------------------------------------------------- 
+   THE ADDRESS BAR.
+   The bootstrap reads its settings out of location.search, and it is never
+   edited here, so they have to be in the URL when the module loads:
+     chain_afunix.js  repl, verbose, h1, primattempts
+     core.js          slots          <- 5000000 is MEASURED; 500000 gives
+                                        source-covered=false and ADDROF-FAIL
+   They are therefore pushed in with history.replaceState -- no navigation,
+   no second page load -- and taken straight back out again the moment the
+   console's own REPL is up. Waiting for the REPL is not a guess: it only
+   starts polling /cmd once the primitive is built.
+*/
+var BUILD="fw1404-b6c281aea29a";
+var d=document.getElementById("diag");
+var st=document.getElementById("gostat");
+var btn=document.getElementById("gobtn");
+var fill=document.getElementById("fill");
+var buildmsg=document.getElementById("buildmsg");
+var psel=document.getElementById("payloadsel");
+function syncPayload(){ if(psel) window.__H4_PAYLOAD=psel.value; }
+if(psel){ psel.onchange=syncPayload; syncPayload(); }
+function hideDiag(){ d.style.display="none"; d.textContent=""; }
+function showDiag(t){
+  if(!t)return;
+  d.textContent=t; d.style.display="block"; d.scrollTop=d.scrollHeight;
+}
+function show(s){ st.textContent=s||""; }
+function setBtn(t,cls){
+  btn.textContent=t; btn.disabled=true;
+  btn.className=cls||"";
+}
+function enable(){ btn.disabled=false; btn.textContent="JB"; btn.className=""; }
+function progress(n){ fill.style.width=(n/7*100)+"%"; }
+function done(){
+  setBtn("DONE","done"); fill.className="done"; progress(7);
+  show("hen loaded");
+}
+function bad(s){
+  setBtn("FAIL","bad"); fill.className="bad";
+  show(s||"gate failed");
+}
+function get(u,cb){
+  var x=new XMLHttpRequest();
+  x.open("GET",u+(u.indexOf("?")<0?"?":"&")+"_="+(+new Date()),true);
+  x.onreadystatechange=function(){
+    if(x.readyState===4) cb(x.status,x.responseText);
+  };
+  x.send(null);
+}
+function post(u,body,cb){
+  var x=new XMLHttpRequest();
+  x.open("POST",u,true);
+  x.onreadystatechange=function(){
+    if(x.readyState===4) cb(x.status,x.responseText);
+  };
+  x.send(body||null);
+}
+var runInProgress=function(){ return window.__JB_RUNNING; };
+window.__JB_RUNNING=false;
+btn.onclick=function(){
+  if(btn.disabled) return;
+  if(psel) psel.disabled=true;
+  window.__JB_RUNNING=true;
+  setBtn("...",""); progress(0); hideDiag();
+  post("/jb",null,function(s,t){
+    if(s!==200){ bad("no host"); return; }
+    poll();
+  });
+};
+function poll(){
+  get("/jbstat",function(s,t){
+    if(s!==200){ setTimeout(poll,400); return; }
+    var j;
+    try{ j=JSON.parse(t); }catch(e){ setTimeout(poll,400); return; }
+    if(j.step) progress(j.step);
+    if(j.diag) showDiag(j.diag);
+    if(j.done){ done(); window.__JB_RUNNING=false; return; }
+    if(j.bad){ bad(j.msg); window.__JB_RUNNING=false; return; }
+    setTimeout(poll,250);
+  });
+}
+/* AppCache for the old PS4 browser */
+var ac=window.applicationCache;
+if(ac){
+  function pct(e){ return e.lengthComputable?" "+Math.round(e.loaded/e.total*100)+"%":""; }
+  ac.addEventListener("progress",function(e){ show("caching update"+pct(e)); });
+  ac.addEventListener("noupdate",function(){ show("cache up to date"); });
+  ac.addEventListener("cached",function(){ show("cached"); });
+  ac.addEventListener("updateready",function(){
+    try{ ac.swapCache(); }catch(e){}
+    if(!runInProgress()){
+      show("update cached - reloading...");
+      setTimeout(function(){ location.reload(); },900);
+    }else{
+      show("update cached - reload after this run");
+    }
+  });
+  ac.addEventListener("obsolete",function(){ show("cache obsolete"); });
+  ac.addEventListener("error",function(){ show(""); });
+  try{ ac.update(); }catch(e){}
+}
+function checkUpdate(){
+  try{
+    var x=new XMLHttpRequest();
+    x.open("GET","cache.appcache?t="+(+new Date()),true);
+    x.onreadystatechange=function(){
+      if(x.readyState!==4||x.status!==200)return;
+      var m=/# build (\S+)/.exec(x.responseText);
+      if(!m)return;
+      if(m[1]===BUILD){ if(!ac)show("up to date"); return; }
+      if(runInProgress()){ show("new build "+m[1]+" ready - UPDATE after this run"); return; }
+      var last=0;
+      try{ last=+(sessionStorage.getItem("fw1404_fresh")||0); }catch(e){}
+      if(last&&(Date.now()-last)<15000){ show("new build "+m[1]+" - press UPDATE"); return; }
+      try{ sessionStorage.setItem("fw1404_fresh",""+Date.now()); }catch(e){}
+      location.replace(location.pathname+"?t="+(+new Date()));
+    };
+    x.send(null);
+  }catch(e){}
+}
+setTimeout(checkUpdate, 800);
+</script>
+
+<script>
+(function(){
+  var m=document.createElement("script");m.type="module";
+  m.src="./chain_afunix.js?v=fw1404-b6c281aea29a";document.body.appendChild(m);
+})();
+</script>
+<script>
+/* Web cache (modern browsers, https only): sw.js precaches every file the
+   chain needs. Old PS4 WebKit has no service workers - it uses the
+   manifest="cache.appcache" attribute above instead. */
+(function(){
+  if(location.protocol!=="https:")return;
+  if(!("serviceWorker" in navigator))return;
+  window.addEventListener("load",function(){
+    try{
+      navigator.serviceWorker.register("./sw.js").then(function(reg){
+        try{ reg.update(); }catch(e){}
+      }).catch(function(){});
+    }catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
