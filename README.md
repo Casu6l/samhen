@@ -6,10 +6,9 @@ Static site for GitHub Pages. After first visit the PS4 browser caches it (AppCa
 
 ## Deploy
 
-1. Push this repo to GitHub.
-2. Enable Pages: Settings → Pages → Deploy from branch → main / root.
-3. On PS4 browser open `https://casu6l.github.io/samhen/`
-4. Wait for button to say JB, choose payload, press it.
+1. Enable Pages: Settings → Pages → Deploy from branch → main / root.
+2. On PS4 browser open `https://casu6l.github.io/samhen/`
+3. Wait for button to say JB, choose payload, press it.
 
 ## Payload selector
 
@@ -23,4 +22,4 @@ Based on azmoe/1404hen. Custom UI by Sam.
 
 - Cold-boot required for each JB.
 - Stage gating 1/7 → 7/7.
-- Bins for GoldHEN and HEN are included; add nexHEN bin yourself.
+- Upload the remaining large files (chain_afunix.js, stages/01_fire_bh.js, core.js, mem.js, ps4_offsets.js, the .bin in patches/) from the zip if not already present.
